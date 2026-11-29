@@ -8,6 +8,13 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const hasWord = (text: string, phrase: string) => new RegExp(`(?<![\\p{L}\\p{N}])${escape(phrase)}(?![\\p{L}\\p{N}])`, 'u').test(text);
 const MIN_PHRASE = 3;
 
+/** Kiểm tra văn bản đã chuẩn hóa thường có nhắc nguyên từ tên sản phẩm hoặc mã SKU (>= 3 ký tự) hay không. */
+export function mentionsProduct(normalizedText: string, product: { name: string; sku: string }): boolean {
+  const name = lower(product.name), sku = lower(product.sku);
+  return (name.length >= MIN_PHRASE && hasWord(normalizedText, name))
+    || (sku.length >= MIN_PHRASE && hasWord(normalizedText, sku));
+}
+
 /**
  * Chỉ giữ sản phẩm model đã chọn VÀ có trong danh sách ứng viên VÀ được chính câu trả lời nhắc tên (hoặc SKU), nguyên từ, tối thiểu 3 ký tự.
  * Lời nhắc dặn model nhắc đúng tên; đây là chặn cứng, không tin model.
@@ -20,8 +27,7 @@ export function keepNamedProducts(picked: string[], candidates: PhotoCandidate[]
   for (const id of picked) {
     const candidate = candidates.find((item) => item.productId === id);
     if (!candidate || kept.includes(candidate)) continue;
-    const name = lower(candidate.name), sku = lower(candidate.sku);
-    if ((name.length >= MIN_PHRASE && hasWord(text, name)) || (sku.length >= MIN_PHRASE && hasWord(text, sku))) kept.push(candidate);
+    if (mentionsProduct(text, candidate)) kept.push(candidate);
   }
   return kept;
 }

@@ -116,7 +116,9 @@ export function draftImages(conversation: Conversation, removed: ReadonlySet<str
   return [...suggested.filter((id) => !removed.has(photoRemovalKey(conversation, id))).map((id): DraftImage => ({ key: id, kind: 'product', imageId: id })), ...files];
 }
 
-/** Đường dẫn để hiện ảnh trực tiếp trong luồng tin: chỉ ảnh có URL https (ảnh shop đã gửi không lưu URL nên chỉ hiện nhãn). */
+/** Đường dẫn để hiện ảnh trực tiếp trong luồng tin: ảnh Meta https hoặc ảnh sản phẩm lưu nội bộ. */
 export function inlineImageUrl(attachment: { type: string; url?: string }): string | null {
-  return attachment.type === 'image' && attachment.url && /^https:\/\//i.test(attachment.url) ? attachment.url : null;
+  if (attachment.type !== 'image' || !attachment.url) return null;
+  if (/^https:\/\//i.test(attachment.url)) return attachment.url;
+  return /^\/api\/product-images\/[A-Za-z0-9._~%-]+$/.test(attachment.url) && !attachment.url.includes('..') ? attachment.url : null;
 }

@@ -25,9 +25,18 @@ export async function savePostgresMessages(messages: MessengerMessage[], databas
     const ordered = [...messages].sort((a, b) =>
       JSON.stringify([a.pageId, a.psid]).localeCompare(JSON.stringify([b.pageId, b.psid])));
     for (const message of ordered) {
-      const exists = await client.query('SELECT 1 FROM messenger_messages WHERE page_id=$1 AND message_id=$2',
+      const existing = await client.query('SELECT attachments_json FROM messenger_messages WHERE page_id=$1 AND message_id=$2',
         [message.pageId, message.messageId]);
-      if (exists.rowCount) continue;
+      if (existing.rows.length) {
+        // Webhook echo từ Meta mang URL ảnh thật cho tin shop đã gửi trước đó chưa có URL (vd: ảnh upload từ máy).
+        const oldAttachments = Array.isArray(existing.rows[0].attachments_json) ? existing.rows[0].attachments_json : [];
+        const hasUrl = (list: unknown[]) => list.some((a) => typeof (a as { url?: unknown })?.url === 'string' && !!(a as { url?: string }).url);
+        if (!hasUrl(oldAttachments) && hasUrl(message.attachments)) {
+          await client.query('UPDATE messenger_messages SET attachments_json=$3::jsonb WHERE page_id=$1 AND message_id=$2',
+            [message.pageId, message.messageId, JSON.stringify(message.attachments)]);
+        }
+        continue;
+      }
       const key = JSON.stringify([message.pageId, message.psid]);
       const receivedAt = Date.now();
       await client.query(`INSERT INTO messenger_customers(id,page_id,psid,created_at)

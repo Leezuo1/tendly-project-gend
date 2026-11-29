@@ -1150,7 +1150,7 @@ test('dashboard aggregates real messages across all conversations, isolates Page
   const { load, writer } = await fixture();
   const { readDashboardData } = load('lib/services/dashboardData.ts');
   assert.deepEqual(await readDashboardData('111', pool), {
-    waiting: 0, incomingToday: 0, outgoingToday: 0, recentMessages: [], weeklyChats: [],
+    waiting: 0, incomingToday: 0, outgoingToday: 0, recentMessages: [], weeklyChats: [], topAskedProducts: [],
   });
   const now = Date.now();
   const localDate = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
@@ -1175,6 +1175,30 @@ test('dashboard aggregates real messages across all conversations, isolates Page
   assert.equal(response.status, 200);
   assert.equal((await response.json()).incomingToday, 2);
   assert.equal(response.headers.get('cache-control'), 'no-store');
+  // Sản phẩm được hỏi nhiều nhất: đếm tin nhắn khớp tên/SKU trong danh mục của Page và đối chiếu đơn hàng của khách.
+  await query(`INSERT INTO shop_catalog(page_id,catalog_json,knowledge_json,revision,updated_at) VALUES('111','{}'::json,$1::jsonb,1,1)
+    ON CONFLICT(page_id) DO UPDATE SET knowledge_json=EXCLUDED.knowledge_json`, [JSON.stringify({
+    shop: { name: 'Shop', email: '', phone: '' },
+    productSource: { name: 'Catalog', connected: true, lastSyncedAt: 1 },
+    products: [
+      { id: 'p-ao', name: 'Áo thun nam Cotton Compact', sku: 'TSZ923', material: '', category: 'Áo', colors: [], sizes: [], qty: 10, price: 199000 },
+      { id: 'p-quan', name: 'Quần Jeans Nam siêu nhẹ', sku: 'JEZ867', material: '', category: 'Quần', colors: [], sizes: [], qty: 5, price: 450000 },
+    ],
+    faqs: [], emailTriggers: [],
+  })]);
+  await writer.savePostgresMessages([
+    m('ask-1', { psid: '222', timestamp: start + 10, text: 'Shop ơi Áo thun nam Cotton Compact còn size L không?' }),
+    m('ask-2', { psid: '333', timestamp: start + 11, text: 'Cho mình hỏi mẫu TSZ923 giá sao?' }),
+    m('ask-3', { psid: '333', timestamp: start + 12, text: 'Mẫu JEZ867 còn size 30 không ạ?' }),
+  ], pool);
+  await query(`INSERT INTO messenger_orders(id,page_id,psid,items_json,total,status,is_mock,created_at,updated_at)
+    VALUES('ord-top-1','111','222',$1::jsonb,199000,'confirmed',false,$2,$2)`,
+  [JSON.stringify([{ name: 'Áo thun nam Cotton Compact', qty: 1, price: 199000 }]), start + 20]);
+  const withProducts = await readDashboardData('111', pool);
+  assert.deepEqual(withProducts.topAskedProducts, [
+    { id: 'p-ao', name: 'Áo thun nam Cotton Compact', sku: 'TSZ923', askCount: 2, customerCount: 2, orderSignals: 1, orderRate: 50 },
+    { id: 'p-quan', name: 'Quần Jeans Nam siêu nhẹ', sku: 'JEZ867', askCount: 1, customerCount: 1, orderSignals: 0, orderRate: 0 },
+  ]);
 });
 
 test('sidebar count tracks unanswered conversations without opening inbox, excludes hidden and other Pages', async () => {
@@ -1395,14 +1419,20 @@ test('image send posts multipart filedata with the message JSON, is idempotent a
   assert.equal(form.get('filedata').type, 'image/jpeg');
   assert.equal(form.get('filedata').size, 5);
   assert.equal(sent.message.text, '');
-  assert.deepEqual(sent.message.attachments, [{ type: 'image' }]);
+  assert.deepEqual(sent.message.attachments, [{ type: 'image', url: '/api/product-images/img-1' }]);
   const row = (await query('SELECT * FROM messenger_outbound_requests')).rows[0];
   assert.equal(row.text, '[ảnh] img-1'); assert.equal(row.status, 'sent');
-  assert.deepEqual((await query("SELECT attachments_json FROM messenger_messages WHERE direction='out'")).rows[0].attachments_json, [{ type: 'image' }]);
+  assert.deepEqual((await query("SELECT attachments_json FROM messenger_messages WHERE direction='out'")).rows[0].attachments_json, [{ type: 'image', url: '/api/product-images/img-1' }]);
   const again = await sendMessengerMessage(IMAGE_REQUEST, pool, transport);
   assert.equal(calls.length, 1, 'the same request never sends twice');
-  assert.deepEqual(again.message.attachments, [{ type: 'image' }]);
+  assert.deepEqual(again.message.attachments, [{ type: 'image', url: '/api/product-images/img-1' }]);
   await assert.rejects(sendMessengerMessage({ ...IMAGE_REQUEST, image: { ...IMAGE_REQUEST.image, label: 'img-2' } }, pool, transport), /Mã yêu cầu/);
+  // Ảnh upload từ máy ban đầu chưa có URL; khi webhook echo từ Meta mang URL về thì cập nhật attachments_json mà không nhân đôi tin nhắn.
+  const uploaded = await sendMessengerMessage({ ...IMAGE_REQUEST, requestId: '55555555-5555-4555-8555-555555555556', image: { ...IMAGE_REQUEST.image, label: 'upload' } }, pool,
+    async () => Response.json({ recipient_id: '222', message_id: 'meta-upload-img' }));
+  assert.deepEqual(uploaded.message.attachments, [{ type: 'image' }]);
+  assert.deepEqual(await writer.savePostgresMessages([{ ...uploaded.message, attachments: [{ type: 'image', url: 'https://scontent.xx.fbcdn.net/u.jpg' }] }], pool), { inserted: 0, duplicates: 1 });
+  assert.deepEqual((await query("SELECT attachments_json FROM messenger_messages WHERE message_id='meta-upload-img'")).rows[0].attachments_json, [{ type: 'image', url: 'https://scontent.xx.fbcdn.net/u.jpg' }]);
 });
 
 test('image send obeys the 24 hour window and records Meta failures as failed or unknown', async () => {
