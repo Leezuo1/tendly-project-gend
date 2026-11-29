@@ -1,21 +1,21 @@
 /* Chế độ cơ bản / nâng cao */
 .link:focus-visible, .option:focus-visible { outline: 2px solid var(--coral-deep); outline-offset: 2px; }
-.pro { padding: 0 5px; border-radius: 4px; background: var(--coral); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 16px; }
+.pro.pro { padding: 0 5px; border-radius: 4px; background: var(--coral); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 16px; }
 
 .card { display: grid; gap: 16px; scroll-margin-top: 24px; }
-.cardHead h2 { font-size: 17px; margin: 0 0 4px; }
-.cardHead p { margin: 0; color: var(--ink-soft); font-size: 14px; max-width: 65ch; }
-.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.option { display: grid; gap: 6px; align-content: start; padding: 16px 18px; border: 1.5px solid var(--line); border-radius: var(--radius-card); background: var(--canvas); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.card .cardHead h2 { font-size: 17px; margin: 0 0 4px; }
+.card .cardHead p { margin: 0; color: var(--ink-soft); font-size: 14px; max-width: 65ch; }
+.card .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.card .option { display: grid; gap: 6px; align-content: start; padding: 16px 18px; border: 1.5px solid var(--line); border-radius: var(--radius-card); background: var(--canvas); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
 .option:hover { border-color: var(--ink-soft); }
 .option[aria-checked='true'] { border-color: var(--coral); background: var(--coral-soft); }
 .optionHead { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-.radio { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink-soft); background: var(--canvas); }
+.card .radio { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink-soft); background: var(--canvas); }
 .option[aria-checked='true'] .radio { border-color: var(--coral-deep); box-shadow: inset 0 0 0 3px var(--canvas); background: var(--coral-deep); }
-.current { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--coral-deep); }
+.card .current { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--coral-deep); }
 .optionText { font-size: 14px; line-height: 1.6; }
 .who { color: var(--ink-soft); font-size: 13px; }
-@media (max-width: 640px) { .options { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .card .options { grid-template-columns: minmax(0, 1fr); } }
 
-.hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0; padding: 8px 12px; border-radius: var(--radius-control); background: var(--sand); color: var(--ink-soft); font-size: 13px; }
-.link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--coral-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hint.hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0; padding: 8px 12px; border-radius: var(--radius-control); background: var(--sand); color: var(--ink-soft); font-size: 13px; }
+.link.link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--coral-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
