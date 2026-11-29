@@ -16,6 +16,8 @@ import { upcomingOccasions } from '@/lib/services/sourcingOccasions';
 import type { ContentFormat, MarketReport, NewsImpact, SourcingAnalysis, SourcingCriteria, SourcingDecision, SourcingItem, SourcingPoint, SourcingRequest, SourcingRun, SupplierTier, TikTokReport, TrendStatus } from '@/lib/types/sourcing';
 import { IconBolt, IconCart, IconDashboard } from '@/components/ui/Icons';
 import styles from './sourcing.module.css';
+import { useExperienceMode } from '@/lib/hooks/useExperienceMode';
+import { AdvancedHint } from '@/components/shared/ExperienceMode';
 
 type Workspace = { requests: SourcingRequest[]; decisions: SourcingDecision[] };
 type Kind = SourcingCriteria['kind'];
@@ -56,6 +58,8 @@ export function SmartSourcing() {
 }
 
 function SourcingFlow({ industry, shopName }: { industry: string; shopName: string }) {
+  // Cơ bản: ẩn bộ lọc nâng cao; tiêu chí đã lưu từ lần trước vẫn được gửi đi.
+  const { advanced } = useExperienceMode();
   const [view, setView] = useState<Workspace>({ requests: [], decisions: [] });
   const [selectedId, setSelectedId] = useState('');
   const [criteria, setCriteria] = useState<SourcingCriteria>(() => defaultSourcingCriteria(industry));
@@ -180,7 +184,7 @@ function SourcingFlow({ industry, shopName }: { industry: string; shopName: stri
             <div className={styles.range}>{(['minPrice', 'maxPrice'] as const).map((key, i) => <label key={key} className={styles.field}>{['Giá nhập từ (đ)', 'Đến (đ)'][i]}<input type="number" min="0" max="1000000000" inputMode="numeric" value={criteria[key] ?? ''} onChange={e => change(key, e.target.value === '' ? null : Number(e.target.value))} /></label>)}</div>
           </> : <p className={styles.industry}>Ngành hàng của shop: <strong>{industry}</strong></p>}
         </fieldset>
-        <details className={styles.more}><summary>Bộ lọc nâng cao</summary><fieldset disabled={busy} className={styles.moreFields} onKeyDown={noEnterSubmit}>
+        {advanced ? <details className={styles.more}><summary>Bộ lọc nâng cao</summary><fieldset disabled={busy} className={styles.moreFields} onKeyDown={noEnterSubmit}>
           {isMarket && <TagInput label="Từ khóa theo dõi thêm" hint="Tối đa 3, ví dụ giá nguyên liệu, chính sách." max={3} value={criteria.keywords} onChange={keywords => change('keywords', keywords)} placeholder="Ví dụ: giá hoa Đà Lạt" clean={text => text.replace(/[^\p{L}\p{N} .(),&+%\/-]/gu, '').slice(0, 120)} />}
           {kind === 'tiktok' && <TagInput label="Từ khóa riêng" hint="Tối đa 3. Để trống = theo danh mục sản phẩm của shop." max={3} value={criteria.keywords} onChange={keywords => change('keywords', keywords)} placeholder={scopedTiktokQueries(industry, [])[1] || 'tên sản phẩm, kiểu dáng'} clean={text => text.replace(/[^\p{L}\p{N} .(),&+%\/-]/gu, '').slice(0, 120)} />}
           {isSupplier && <><label className={styles.field}>Lượng dự kiến nhập<input type="number" min="0" max="1000000000" inputMode="numeric" value={criteria.quantity ?? ''} onChange={e => change('quantity', e.target.value === '' ? null : Number(e.target.value))} /></label>
@@ -191,6 +195,7 @@ function SourcingFlow({ industry, shopName }: { industry: string; shopName: stri
           <TagInput label="Điều cần có" value={splitList(criteria.required)} onChange={list => change('required', list.join(', '))} placeholder="Ví dụ: cotton" clean={text => text.replace(/,/g, '').slice(0, 100)} />
           <TagInput label="Điều cần loại bỏ" value={splitList(criteria.excluded)} onChange={list => change('excluded', list.join(', '))} placeholder="Ví dụ: hàng order nước ngoài" clean={text => text.replace(/,/g, '').slice(0, 100)} />
         </fieldset></details>
+          : <AdvancedHint>Chế độ cơ bản: AI tự chọn từ khóa theo ngành và danh mục của shop. Từ khóa riêng, MOQ, chứng từ, điều cần có/loại bỏ nằm ở chế độ nâng cao.</AdvancedHint>}
         <p className={styles.lastRun}>{latest ? <>Lần quét gần nhất: {when(latest.updatedAt)}{resultCount(latest.run) > 0 && ` (${resultCount(latest.run)} ${UNIT[kind]})`}</> : 'Chưa có lần quét nào.'}
           {mine.length > 1 && <> · <button type="button" className={styles.link} aria-expanded={historyOpen} aria-controls="sourcing-history" onClick={() => setHistoryOpen(open => !open)}>{historyOpen ? 'Ẩn các lần trước' : 'Xem các lần trước'}</button></>}</p>
         {historyOpen && <ul id="sourcing-history" className={styles.history}>{mine.map(request => { const badge = RUN_BADGE[request.run?.status ?? 'draft'] ?? RUN_BADGE.draft; return <li key={request.id}><button type="button" aria-current={request.id === selectedId ? 'true' : undefined} disabled={busy} onClick={() => openRequest(request)}>
