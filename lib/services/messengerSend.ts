@@ -36,7 +36,8 @@ export async function sendMessengerMessage(input: SendMessengerInput,
   }
   const createdAt = Date.now();
   const storedText = input.image ? `[ảnh] ${input.image.label}` : input.text;
-  const attachments = input.image ? [{ type: 'image' }] : [];
+  const imageUrl = input.image && input.image.label !== 'upload' ? `/api/product-images/${encodeURIComponent(input.image.label)}` : undefined;
+  const attachments = input.image ? [{ type: 'image', ...(imageUrl ? { url: imageUrl } : {}) }] : [];
   const reservation = await db.query(`INSERT INTO messenger_outbound_requests
     (page_id,request_id,psid,text,status,created_at) VALUES($1,$2,$3,$4,'sending',$5)
     ON CONFLICT(page_id,request_id) DO NOTHING RETURNING request_id`,

@@ -214,9 +214,10 @@ export function ThreadPane({
             );
           }
 
+          const hasInlineImage = Boolean(msg.attachments?.some((attachment) => inlineImageUrl(attachment)));
           return (
             <div key={msg.id} className={`msg-row ${msg.sender}`}>
-              <div className="msg-bubble">{msg.text}
+              <div className="msg-bubble">{msg.text === '[Tệp đính kèm]' && hasInlineImage ? null : msg.text}
                 {msg.attachments?.map((attachment, index) => inlineImageUrl(attachment) ? (
                   <div key={index}><MessageImage url={inlineImageUrl(attachment)!} /></div>
                 ) : attachment.url && /^https:\/\//i.test(attachment.url) ? (

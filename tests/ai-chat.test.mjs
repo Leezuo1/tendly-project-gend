@@ -500,6 +500,8 @@ test('tin chỉ có ảnh hiện "[Ảnh]" ở danh sách', () => {
 test('ảnh trong tin nhắn chỉ hiện trực tiếp khi là ảnh có đường dẫn https', () => {
   const f = fixture();
   assert.equal(f.inbox.inlineImageUrl({ type: 'image', url: 'https://scontent.xx.fbcdn.net/v/a.jpg' }), 'https://scontent.xx.fbcdn.net/v/a.jpg');
+  assert.equal(f.inbox.inlineImageUrl({ type: 'image', url: '/api/product-images/img-123' }), '/api/product-images/img-123');
+  assert.equal(f.inbox.inlineImageUrl({ type: 'image', url: '/api/product-images/../secret' }), null);
   assert.equal(f.inbox.inlineImageUrl({ type: 'image', url: 'http://scontent.xx.fbcdn.net/a.jpg' }), null, 'http is never loaded');
   assert.equal(f.inbox.inlineImageUrl({ type: 'image' }), null, 'a photo we sent has no stored URL');
   assert.equal(f.inbox.inlineImageUrl({ type: 'video', url: 'https://example.com/v.mp4' }), null);

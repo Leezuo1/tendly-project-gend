@@ -1395,14 +1395,20 @@ test('image send posts multipart filedata with the message JSON, is idempotent a
   assert.equal(form.get('filedata').type, 'image/jpeg');
   assert.equal(form.get('filedata').size, 5);
   assert.equal(sent.message.text, '');
-  assert.deepEqual(sent.message.attachments, [{ type: 'image' }]);
+  assert.deepEqual(sent.message.attachments, [{ type: 'image', url: '/api/product-images/img-1' }]);
   const row = (await query('SELECT * FROM messenger_outbound_requests')).rows[0];
   assert.equal(row.text, '[ảnh] img-1'); assert.equal(row.status, 'sent');
-  assert.deepEqual((await query("SELECT attachments_json FROM messenger_messages WHERE direction='out'")).rows[0].attachments_json, [{ type: 'image' }]);
+  assert.deepEqual((await query("SELECT attachments_json FROM messenger_messages WHERE direction='out'")).rows[0].attachments_json, [{ type: 'image', url: '/api/product-images/img-1' }]);
   const again = await sendMessengerMessage(IMAGE_REQUEST, pool, transport);
   assert.equal(calls.length, 1, 'the same request never sends twice');
-  assert.deepEqual(again.message.attachments, [{ type: 'image' }]);
+  assert.deepEqual(again.message.attachments, [{ type: 'image', url: '/api/product-images/img-1' }]);
   await assert.rejects(sendMessengerMessage({ ...IMAGE_REQUEST, image: { ...IMAGE_REQUEST.image, label: 'img-2' } }, pool, transport), /Mã yêu cầu/);
+  // Ảnh upload từ máy ban đầu chưa có URL; khi webhook echo từ Meta mang URL về thì cập nhật attachments_json mà không nhân đôi tin nhắn.
+  const uploaded = await sendMessengerMessage({ ...IMAGE_REQUEST, requestId: '55555555-5555-4555-8555-555555555556', image: { ...IMAGE_REQUEST.image, label: 'upload' } }, pool,
+    async () => Response.json({ recipient_id: '222', message_id: 'meta-upload-img' }));
+  assert.deepEqual(uploaded.message.attachments, [{ type: 'image' }]);
+  assert.deepEqual(await writer.savePostgresMessages([{ ...uploaded.message, attachments: [{ type: 'image', url: 'https://scontent.xx.fbcdn.net/u.jpg' }] }], pool), { inserted: 0, duplicates: 1 });
+  assert.deepEqual((await query("SELECT attachments_json FROM messenger_messages WHERE message_id='meta-upload-img'")).rows[0].attachments_json, [{ type: 'image', url: 'https://scontent.xx.fbcdn.net/u.jpg' }]);
 });
 
 test('image send obeys the 24 hour window and records Meta failures as failed or unknown', async () => {
