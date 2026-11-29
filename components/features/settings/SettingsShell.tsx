@@ -9,6 +9,7 @@ import { TeamCard } from './TeamCard';
 import { ProductsTab } from '@/components/features/ai-config/ProductsTab';
 import { FaqTab } from '@/components/features/ai-config/FaqTab';
 import { ContextTagsTab } from './ContextTagsTab';
+import { ModeSwitch } from '@/components/shared/ExperienceMode';
 
 const TABS = [
   { key: 'account', label: 'Tài khoản & nhân viên' }, { key: 'channels', label: 'Tích hợp kênh' },
@@ -20,7 +21,7 @@ export function SettingsShell() {
   // Keep unsaved product edits between Settings tabs, without loading the catalog before its first visit.
   const [keepProductsMounted, setKeepProductsMounted] = useState(tab === 'products');
   if (tab === 'products' && !keepProductsMounted) setKeepProductsMounted(true);
-  const content = { account: <><ShopInfoCard /><PlanCard /><TeamCard /></>, channels: <ChannelsTab />,
+  const content = { account: <><ShopInfoCard /><ModeSwitch variant="card" /><PlanCard /><TeamCard /></>, channels: <ChannelsTab />,
     faq: <FaqTab />, tags: <ContextTagsTab /> };
   return <div className="settings-workspace">
     <div className="page-head"><div><h1>Cài đặt</h1><p>Quản lý shop, kênh kết nối, sản phẩm và nội dung hỗ trợ khách hàng.</p></div></div>

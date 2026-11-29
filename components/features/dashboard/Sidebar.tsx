@@ -10,6 +10,7 @@ import { CustomerAvatar } from '@/components/features/inbox/CustomerAvatar';
 import { useAppSecurity } from '@/lib/hooks/useAppSecurity';
 import styles from './sidebar.module.css';
 import { IconChevrons } from '@/components/ui/Icons';
+import { ModeSwitch } from '@/components/shared/ExperienceMode';
 
 export interface SidebarProps {
   currentPath?: 'tong-quan' | 'marketing' | 'livestream' | 'hop-thoai' | 'cau-hinh-ai' | 'cai-dat' | 'smart-sourcing' | 'quan-tri';
@@ -150,6 +151,7 @@ export function Sidebar({
       </div>
       <button type="button" className={styles.toggle} aria-label={collapsed ? 'Hiện menu' : 'Ẩn menu'} title={collapsed ? 'Hiện menu' : 'Ẩn menu'} aria-expanded={!collapsed} aria-controls={navigationId} onClick={() => setCollapsed(value => !value)}><IconChevrons style={{ transform: `rotate(${collapsed ? 90 : -90}deg)` }} /></button>
 
+      <ModeSwitch />
       <div className="sidebar-foot">
         <CustomerAvatar className="avatar-sm" name={page.name} url={page.avatarUrl}
           initials={page.name.split(/\s+/).filter(Boolean).slice(-2).map((part) => Array.from(part)[0]).join('').toUpperCase()} />

@@ -6,6 +6,8 @@ import { currentAiKnowledge } from '@/lib/services/aiChat';
 import { emptyCampaignBrief, MARKETING_GOALS } from '@/lib/services/marketingBrief';
 import type { CampaignBrief, MarketingCampaign, MarketingWorkspaceView } from '@/lib/types/marketingWorkspace';
 import type { Product } from '@/lib/types/admin';
+import { useExperienceMode } from '@/lib/hooks/useExperienceMode';
+import { AdvancedHint } from '@/components/shared/ExperienceMode';
 
 interface Props {
   view: MarketingWorkspaceView; initial?: MarketingCampaign; owner: string;
@@ -30,6 +32,9 @@ export function CampaignBriefForm({ view, initial, owner, act, onClose }: Props)
   const [dirty, setDirty] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [error] = useState('');
+  // Cơ bản: chỉ các ô bắt buộc để duyệt brief. Giá trị ở ô ẩn (vd. brief từ Smart Sourcing) vẫn được giữ và gửi đi.
+  const { advanced } = useExperienceMode();
+  const pick = (all: TextKey[], basic: TextKey[]) => advanced ? all : basic;
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -46,19 +51,21 @@ export function CampaignBriefForm({ view, initial, owner, act, onClose }: Props)
   }}>
     <div className="mw-section-head"><h2>{initial ? 'Chỉnh brief chiến dịch' : 'Chiến dịch mới'}</h2><button className="btn btn-outline btn-sm" type="button" onClick={() => { if (dirty) setDiscard(true); else onClose(); }}>Đóng</button></div>
     {error && <p className="mw-error" role="alert">{error}</p>}
+    <AdvancedHint>Chế độ cơ bản: chỉ cần điền các ô bắt buộc. Ưu đãi, thời gian chạy, link, giọng văn riêng, lợi ích và feedback khách nằm ở chế độ nâng cao.</AdvancedHint>
     <fieldset className="mw-group"><legend>Thông tin cốt lõi</legend><div className="mw-form-grid">
       <label>Tài khoản đăng<select value={form.accountId} onChange={event => { const p = view.workspace.profiles[event.target.value]; change({ accountId: event.target.value, audience: p?.audience ?? form.audience, pain: p?.pain ?? form.pain, cta: p?.cta ?? form.cta }); }}>{view.accounts.map(account => <option key={account.id} value={account.id}>{view.workspace.profiles[account.id]?.name || account.name}</option>)}</select></label>
       <label>Mục tiêu<select value={form.goal} onChange={event => change({ goal: event.target.value })}>{Object.entries(MARKETING_GOALS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      {(['name', 'format', 'startsAt', 'endsAt', 'link'] as const).map(input)}
+      {pick(['name', 'format', 'startsAt', 'endsAt', 'link'], ['name', 'format']).map(input)}
     </div></fieldset>
-    <fieldset className="mw-group"><legend>Khách hàng và định vị</legend><div className="mw-form-grid">{(['audience', 'pain', 'message', 'tone', 'benefits', 'barriers'] as const).map(input)}</div></fieldset>
+    <fieldset className="mw-group"><legend>Khách hàng và định vị</legend><div className="mw-form-grid">{pick(['audience', 'pain', 'message', 'tone', 'benefits', 'barriers'], ['audience', 'pain', 'message']).map(input)}</div></fieldset>
     <fieldset className="mw-group"><legend>Sản phẩm và lời chào hàng</legend>
       <div className="mw-product-picker" role="group" aria-labelledby="mw-product-label"><p id="mw-product-label">Sản phẩm · chọn tối đa 5</p>{products.map(product => <label key={product.id}><input type="checkbox" checked={form.productIds.includes(product.id)} disabled={!form.productIds.includes(product.id) && form.productIds.length >= 5} onChange={event => change({ productIds: event.target.checked ? [...form.productIds, product.id] : form.productIds.filter(id => id !== product.id) })} /><span>{product.name}<small>{product.sku} · {product.price.toLocaleString('vi-VN')}đ</small></span></label>)}</div>
-      <section className="mw-offer"><h3>Ưu đãi của chiến dịch</h3><label>Loại ưu đãi<select value={form.offer.kind} onChange={event => change({ offer: { ...form.offer, kind: event.target.value as CampaignBrief['offer']['kind'], confirmed: false } })}>{[['none', 'Không áp dụng ưu đãi'], ['discount', 'Giảm giá'], ['voucher', 'Voucher'], ['gift', 'Quà tặng'], ['combo', 'Combo'], ['shipping', 'Freeship']].map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      {/* Brief đã có ưu đãi thì luôn hiện để shop xác nhận, nếu không sẽ không duyệt được mà không biết vì sao. */}
+      {(advanced || form.offer.kind !== 'none') && <section className="mw-offer"><h3>Ưu đãi của chiến dịch</h3><label>Loại ưu đãi<select value={form.offer.kind} onChange={event => change({ offer: { ...form.offer, kind: event.target.value as CampaignBrief['offer']['kind'], confirmed: false } })}>{[['none', 'Không áp dụng ưu đãi'], ['discount', 'Giảm giá'], ['voucher', 'Voucher'], ['gift', 'Quà tặng'], ['combo', 'Combo'], ['shipping', 'Freeship']].map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         {form.offer.kind !== 'none' && <div className="mw-form-grid">{(['details', 'conditions', 'startsAt', 'endsAt'] as const).map(key => <label key={key}>{({ details: 'Giá trị / mã / quà tặng', conditions: 'Điều kiện và giới hạn', startsAt: 'Bắt đầu ưu đãi', endsAt: 'Kết thúc ưu đãi' })[key]}<input type={key.endsWith('At') ? 'datetime-local' : 'text'} value={key.endsWith('At') ? asLocal(form.offer[key]) : form.offer[key]} onChange={event => change({ offer: { ...form.offer, [key]: key.endsWith('At') && event.target.value ? new Date(`${event.target.value}:00+07:00`).toISOString() : event.target.value, confirmed: false } })} /></label>)}</div>}
         {form.offer.kind !== 'none' && <label className="mw-check"><input type="checkbox" checked={form.offer.confirmed} onChange={event => change({ offer: { ...form.offer, confirmed: event.target.checked } })} /> Tôi xác nhận nội dung, điều kiện và thời gian ưu đãi này là đúng</label>}
-      </section>
-      <div className="mw-form-grid mw-offer-fields">{(['cta', 'proof', 'proofSource', 'notes'] as const).map(input)}</div>
+      </section>}
+      <div className="mw-form-grid mw-offer-fields">{pick(['cta', 'proof', 'proofSource', 'notes'], ['cta']).map(input)}</div>
     </fieldset>
     <section className="mw-summary"><h3>AI sẽ dùng những thông tin này</h3>
       <dl className="mw-facts"><div><dt>Sản phẩm</dt><dd>{selected.map(product => product.name).join(' · ') || 'Chưa chọn sản phẩm'}</dd></div><div><dt>Đối tượng</dt><dd>{form.audience || 'Chưa có'}</dd></div><div><dt>Thông điệp</dt><dd>{form.message || 'Chưa có'}</dd></div><div><dt>CTA</dt><dd>{form.cta || 'Chưa có'}</dd></div><div><dt>Ưu đãi</dt><dd>{form.offer.kind === 'none' ? 'Không áp dụng' : form.offer.details || 'Chưa nhập'}</dd></div><div><dt>Giọng điệu</dt><dd>{form.tone || view.workspace.profiles[form.accountId]?.tone || 'Quy tắc Content mặc định'}</dd></div></dl>
