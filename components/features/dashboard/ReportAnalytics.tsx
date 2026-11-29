@@ -1,12 +1,52 @@
 ﻿import type { DashboardData } from '@/lib/types/dashboardData';
 
+function formatResponseTime(ms: number | null): string {
+  if (ms === null || ms < 0) return '–';
+  const totalSec = Math.round(ms / 1000);
+  if (totalSec < 60) return `${Math.max(1, totalSec)}s`;
+  const totalMin = Math.floor(totalSec / 60);
+  const remSec = totalSec % 60;
+  if (totalMin < 60) return remSec ? `${totalMin}p${remSec}s` : `${totalMin}p`;
+  const hours = Math.floor(totalMin / 60);
+  const remMin = totalMin % 60;
+  return remMin ? `${hours}g${remMin}p` : `${hours}g`;
+}
+
 export function ReportAnalytics({ data }: { data: DashboardData | null }) {
   const max = Math.max(1, ...(data?.weeklyChats.map((item) => item.count) || []));
   const topProducts = data?.topAskedProducts ?? [];
+  const kpis = data?.chatKpis;
+  const cards = [
+    {
+      label: 'Tỷ lệ phản hồi tư vấn',
+      value: kpis && kpis.replyRatePct !== null ? `${kpis.replyRatePct}%` : '–',
+      note: kpis?.totalThreads ? `${kpis.repliedThreads}/${kpis.totalThreads} hội thoại đã trả lời` : 'Chưa có hội thoại 7 ngày qua',
+    },
+    {
+      label: 'Thời gian phản hồi trung bình',
+      value: formatResponseTime(kpis?.avgResponseMs ?? null),
+      note: kpis?.responseSamples ? `Tính trên ${kpis.responseSamples} lượt phản hồi` : 'Chưa có lượt phản hồi 7 ngày qua',
+    },
+    {
+      label: 'Hội thoại cảm xúc âm đã xử lý',
+      value: kpis ? String(kpis.negativeHandled) : '–',
+      note: kpis ? (kpis.negativeTotal ? `Trong tổng ${kpis.negativeTotal} ca cảm xúc âm` : 'Không có ca cảm xúc âm') : '',
+    },
+    {
+      label: 'Tỷ lệ nắm bắt nhu cầu',
+      value: kpis && kpis.needsRatePct !== null ? `${kpis.needsRatePct}%` : '–',
+      note: kpis?.totalThreads ? `${kpis.needsCaptured}/${kpis.totalThreads} khách đã ghi nhận nhu cầu` : 'Chưa có hội thoại 7 ngày qua',
+    },
+  ];
   return <div className="tab-panel" id="tab-report">
     <div className="kpi-grid">
-      {['Tỷ lệ phản hồi sau email', 'Thời gian phản hồi trung bình', 'Hội thoại cảm xúc âm đã xử lý', 'Tỷ lệ mở email'].map((label) =>
-        <div className="kpi-card" key={label}><div className="label">{label}</div><div className="value" /></div>)}
+      {cards.map((card) => (
+        <div className="kpi-card" key={card.label}>
+          <div className="label">{card.label}</div>
+          <div className="value">{card.value}</div>
+          {card.note && <div className="trend"><span className="trend-note">{card.note}</span></div>}
+        </div>
+      ))}
     </div>
     <div className="card">
       <div className="card-head"><h2>Hội thoại theo ngày</h2><span className="hint">7 ngày gần nhất · Messenger</span></div>

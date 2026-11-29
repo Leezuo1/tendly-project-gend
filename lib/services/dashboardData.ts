@@ -3,9 +3,93 @@ import { isMissingTable } from '@/lib/http/errors';
 import { getMessengerPool } from '@/lib/services/messengerPostgres';
 import { mentionsProduct } from '@/lib/services/productPhotos';
 import { liveKnowledge } from '@/lib/services/shopCatalog';
-import type { TopAskedProduct } from '@/lib/types/dashboardData';
+import type { ChatReportKpis, TopAskedProduct } from '@/lib/types/dashboardData';
 
 const json = (value: unknown) => typeof value === 'string' ? JSON.parse(value) : value;
+
+async function readChatKpis(pageId: string, db: Pick<Pool, 'query'>): Promise<ChatReportKpis> {
+  const [threads, turns, negatives] = await Promise.all([
+    db.query(`SELECT c.id, c.last_in_at, c.last_out_at, u.needs
+      FROM messenger_conversations c
+      JOIN messenger_customers u ON u.id=c.customer_id
+      WHERE c.page_id=$1 AND c.hidden_at IS NULL
+        AND EXISTS (
+          SELECT 1 FROM messenger_messages m
+          WHERE m.page_id=c.page_id AND m.conversation_id=c.id AND m.direction='in'
+            AND m.sent_at > COALESCE(c.view_start_at, 0)
+            AND (to_timestamp(m.sent_at / 1000.0) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >=
+                (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 6
+        )`, [pageId]),
+    db.query(`SELECT m.conversation_id, m.direction, m.sent_at
+      FROM messenger_messages m
+      JOIN messenger_conversations c ON c.id=m.conversation_id AND c.page_id=m.page_id
+      WHERE m.page_id=$1 AND c.hidden_at IS NULL
+        AND m.sent_at > COALESCE(c.view_start_at, 0)
+        AND (to_timestamp(m.sent_at / 1000.0) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >=
+            (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 6
+      ORDER BY m.conversation_id, m.sent_at, m.message_id`, [pageId]),
+    db.query(`SELECT c.id, c.last_out_at, MAX(m.sent_at) AS last_neg_at
+      FROM messenger_analysis_history a
+      JOIN messenger_messages m ON m.page_id=a.page_id AND m.message_id=a.message_id
+      JOIN messenger_conversations c ON c.id=m.conversation_id AND c.page_id=m.page_id
+      WHERE a.page_id=$1 AND c.hidden_at IS NULL
+        AND m.sent_at > COALESCE(c.view_start_at, 0)
+        AND (a.analysis->>'sentiment')='negative'
+        AND (to_timestamp(m.sent_at / 1000.0) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date >=
+            (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 6
+      GROUP BY c.id, c.last_out_at`, [pageId])
+      .catch((error) => { if (isMissingTable(error)) return { rows: [] }; throw error; }),
+  ]);
+
+  const totalThreads = threads.rows.length;
+  let repliedThreads = 0;
+  let needsCaptured = 0;
+  for (const row of threads.rows) {
+    if (row.last_out_at != null && row.last_in_at != null && Number(row.last_out_at) >= Number(row.last_in_at)) {
+      repliedThreads++;
+    }
+    if (typeof row.needs === 'string' && row.needs.trim()) {
+      needsCaptured++;
+    }
+  }
+
+  let currentConv = '';
+  let pendingInAt: number | null = null;
+  let totalResponseMs = 0;
+  let responseSamples = 0;
+  for (const row of turns.rows) {
+    const convId = String(row.conversation_id);
+    const sentAt = Number(row.sent_at);
+    if (convId !== currentConv) {
+      currentConv = convId;
+      pendingInAt = null;
+    }
+    if (row.direction === 'in') {
+      if (pendingInAt === null) pendingInAt = sentAt;
+    } else if (pendingInAt !== null && sentAt >= pendingInAt) {
+      totalResponseMs += sentAt - pendingInAt;
+      responseSamples++;
+      pendingInAt = null;
+    }
+  }
+
+  const negativeTotal = negatives.rows.length;
+  const negativeHandled = negatives.rows.filter(
+    (row) => row.last_out_at != null && Number(row.last_out_at) >= Number(row.last_neg_at),
+  ).length;
+
+  return {
+    replyRatePct: totalThreads ? Math.round((100 * repliedThreads) / totalThreads) : null,
+    repliedThreads,
+    totalThreads,
+    avgResponseMs: responseSamples ? Math.round(totalResponseMs / responseSamples) : null,
+    responseSamples,
+    negativeHandled,
+    negativeTotal,
+    needsRatePct: totalThreads ? Math.round((100 * needsCaptured) / totalThreads) : null,
+    needsCaptured,
+  };
+}
 
 async function readTopAskedProducts(pageId: string, db: Pick<Pool, 'query'>, now = Date.now()): Promise<TopAskedProduct[]> {
   let aiKnowledge: unknown = null;
@@ -87,7 +171,7 @@ async function readTopAskedProducts(pageId: string, db: Pick<Pool, 'query'>, now
 }
 
 export async function readDashboardData(pageId: string, db: Pick<Pool, 'query'> = getMessengerPool()) {
-  const [stats, recent, weekly, topAskedProducts] = await Promise.all([
+  const [stats, recent, weekly, topAskedProducts, chatKpis] = await Promise.all([
     db.query(`SELECT
       (SELECT COUNT(*) FROM messenger_conversations WHERE page_id=$1 AND hidden_at IS NULL AND last_in_at IS NOT NULL
         AND (last_out_at IS NULL OR last_in_at > last_out_at)) AS waiting,
@@ -109,6 +193,7 @@ export async function readDashboardData(pageId: string, db: Pick<Pool, 'query'> 
         (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')::date - 6
       GROUP BY day ORDER BY day`, [pageId]),
     readTopAskedProducts(pageId, db),
+    readChatKpis(pageId, db),
   ]);
   return {
     waiting: Number(stats.rows[0].waiting), incomingToday: Number(stats.rows[0].incoming_today),
@@ -117,5 +202,6 @@ export async function readDashboardData(pageId: string, db: Pick<Pool, 'query'> 
       text: r.text as string, timestamp: Number(r.sent_at) })),
     weeklyChats: weekly.rows.map((r) => ({ day: r.day as string, count: Number(r.count) })),
     topAskedProducts,
+    chatKpis,
   };
 }

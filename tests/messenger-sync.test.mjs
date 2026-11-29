@@ -1151,6 +1151,8 @@ test('dashboard aggregates real messages across all conversations, isolates Page
   const { readDashboardData } = load('lib/services/dashboardData.ts');
   assert.deepEqual(await readDashboardData('111', pool), {
     waiting: 0, incomingToday: 0, outgoingToday: 0, recentMessages: [], weeklyChats: [], topAskedProducts: [],
+    chatKpis: { replyRatePct: null, repliedThreads: 0, totalThreads: 0, avgResponseMs: null, responseSamples: 0,
+      negativeHandled: 0, negativeTotal: 0, needsRatePct: null, needsCaptured: 0 },
   });
   const now = Date.now();
   const localDate = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
@@ -1199,6 +1201,17 @@ test('dashboard aggregates real messages across all conversations, isolates Page
     { id: 'p-ao', name: 'Áo thun nam Cotton Compact', sku: 'TSZ923', askCount: 2, customerCount: 2, orderSignals: 1, orderRate: 50 },
     { id: 'p-quan', name: 'Quần Jeans Nam siêu nhẹ', sku: 'JEZ867', askCount: 1, customerCount: 1, orderSignals: 0, orderRate: 0 },
   ]);
+  await query("UPDATE messenger_customers SET needs='Cần áo TSZ923' WHERE page_id='111' AND psid='222'");
+  await query(`INSERT INTO messenger_analysis_history(page_id,message_id,conversation_id,analysis,reply,model,source_summary,analyzed_at)
+    VALUES('111','today1','["111","222"]',$1::jsonb,'Xin lỗi bạn','test','test',1)`,
+  [JSON.stringify({ sentiment: 'negative', emotion: 'worried', priority: 'normal', priorityScore: 45, reason: 'Lo lắng', needsHuman: false })]);
+  const withKpis = await readDashboardData('111', pool);
+  assert.deepEqual(withKpis.chatKpis, {
+    replyRatePct: 0, repliedThreads: 0, totalThreads: 2,
+    avgResponseMs: 3, responseSamples: 1,
+    negativeHandled: 1, negativeTotal: 1,
+    needsRatePct: 50, needsCaptured: 1,
+  });
 });
 
 test('sidebar count tracks unanswered conversations without opening inbox, excludes hidden and other Pages', async () => {

@@ -9,6 +9,18 @@ export interface TopAskedProduct {
   orderRate: number;
 }
 
+export interface ChatReportKpis {
+  replyRatePct: number | null;
+  repliedThreads: number;
+  totalThreads: number;
+  avgResponseMs: number | null;
+  responseSamples: number;
+  negativeHandled: number;
+  negativeTotal: number;
+  needsRatePct: number | null;
+  needsCaptured: number;
+}
+
 export interface DashboardData {
   waiting: number;
   incomingToday: number;
@@ -16,4 +28,5 @@ export interface DashboardData {
   recentMessages: { id: string; name: string; text: string; timestamp: number }[];
   weeklyChats: { day: string; count: number }[];
   topAskedProducts: TopAskedProduct[];
+  chatKpis: ChatReportKpis;
 }

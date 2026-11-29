@@ -162,11 +162,11 @@ try {
         psid: '990000000006', name: 'Đỗ Gia Huy', first: 'Gia Huy', last: 'Đỗ',
         needs: 'Quần Jeans Nam siêu nhẹ (JEZ867) size 31', needsSource: 'ai',
         personality: 'Hay hỏi kỹ bảng thông số vòng eo.',
-        analysis: { sentiment: 'neutral', emotion: 'neutral', priority: 'normal', priorityScore: 40, needsHuman: false, canAutoReply: true,
-          reason: 'Khách hỏi thông số size quần jeans.', reply: 'Dạ Quần Jeans Nam siêu nhẹ size 31 vừa cho vòng eo 80-82cm, nặng khoảng 64-68kg anh nhé.' },
+        analysis: { sentiment: 'negative', emotion: 'worried', priority: 'normal', priorityScore: 45, needsHuman: false, canAutoReply: true,
+          reason: 'Khách lo lắng form quần mua online không vừa.', reply: 'Dạ Quần Jeans Nam siêu nhẹ size 31 vừa cho vòng eo 80-82cm, nặng khoảng 64-68kg anh nhé, bên em hỗ trợ đổi size miễn phí nếu chưa vừa ạ.' },
         messages: [
-          { id: 'demo-msg-601', direction: 'in', at: at(1, 3), text: 'Quần Jeans Nam siêu nhẹ (JEZ867) cao 1m72 nặng 66kg mặc size 31 vừa không shop?' },
-          { id: 'demo-msg-602', direction: 'out', at: at(1, 2, 50), text: 'Dạ vừa đẹp size 31 luôn anh nhé, form slim co giãn nhẹ mặc rất thoải mái ạ.' },
+          { id: 'demo-msg-601', direction: 'in', at: at(1, 3), text: 'Quần Jeans Nam siêu nhẹ (JEZ867) cao 1m72 nặng 66kg mặc size 31 vừa không shop? Mình hơi ngại mua online sợ chật.' },
+          { id: 'demo-msg-602', direction: 'out', at: at(1, 2, 50), text: 'Dạ vừa đẹp size 31 luôn anh nhé, form slim co giãn nhẹ mặc rất thoải mái và shop hỗ trợ đổi size ạ.' },
         ],
       },
       {
