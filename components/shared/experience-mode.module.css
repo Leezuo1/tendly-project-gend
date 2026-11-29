@@ -1,32 +1,21 @@
 /* Chế độ cơ bản / nâng cao */
-.segment { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius-action); background: var(--sand); border: 1px solid var(--line); }
-.segment button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 0; border-radius: calc(var(--radius-action) - 2px); background: transparent; color: var(--ink-soft); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.segment button:hover { color: var(--ink); }
-.segment button[aria-checked='true'] { background: var(--surface, #fffefa); color: var(--ink); box-shadow: 0 1px 3px rgba(37, 39, 34, .12); }
-.segment button:focus-visible, .link:focus-visible { outline: 2px solid var(--coral-deep); outline-offset: 2px; }
+.link:focus-visible, .option:focus-visible { outline: 2px solid var(--coral-deep); outline-offset: 2px; }
 .pro { padding: 0 5px; border-radius: 4px; background: var(--coral); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 16px; }
 
-/* Lặp class để thắng reset margin của từng trang (vd. `.admin-root *`). */
-.compact.compact { display: grid; gap: 6px; padding: 12px 8px 14px; margin: auto 0 0; }
-/* Khối chế độ đẩy xuống đáy thay cho phần tài khoản ngay sau nó. */
-.compact + :global(.sidebar-foot.sidebar-foot) { margin-top: 0; }
-.compact .segment { display: grid; grid-template-columns: 1fr 1fr; }
-.compact .segment button { justify-content: center; padding: 4px 6px; }
-.caption { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
-/* Điện thoại: sidebar thành thanh điều hướng, đổi chế độ trong Cài đặt. */
-@media (max-width: 880px) { .compact.compact { display: none; } }
-
-.card { display: grid; gap: 16px; }
-.cardHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.card { display: grid; gap: 16px; scroll-margin-top: 24px; }
 .cardHead h2 { font-size: 17px; margin: 0 0 4px; }
-.cardHead p { margin: 0; color: var(--ink-soft); font-size: 14px; max-width: 60ch; }
-.compare { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.compare li { display: grid; gap: 4px; align-content: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--canvas); }
-.compare li[data-active='true'] { border-color: var(--coral); background: var(--coral-soft); }
-.compare strong { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-.compare p { margin: 0; font-size: 14px; color: var(--ink); }
-.compare .who { color: var(--ink-soft); font-size: 13px; }
-@media (max-width: 640px) { .compare { grid-template-columns: minmax(0, 1fr); } }
+.cardHead p { margin: 0; color: var(--ink-soft); font-size: 14px; max-width: 65ch; }
+.options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.option { display: grid; gap: 6px; align-content: start; padding: 16px 18px; border: 1.5px solid var(--line); border-radius: var(--radius-card); background: var(--canvas); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.option:hover { border-color: var(--ink-soft); }
+.option[aria-checked='true'] { border-color: var(--coral); background: var(--coral-soft); }
+.optionHead { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.radio { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink-soft); background: var(--canvas); }
+.option[aria-checked='true'] .radio { border-color: var(--coral-deep); box-shadow: inset 0 0 0 3px var(--canvas); background: var(--coral-deep); }
+.current { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--coral-deep); }
+.optionText { font-size: 14px; line-height: 1.6; }
+.who { color: var(--ink-soft); font-size: 13px; }
+@media (max-width: 640px) { .options { grid-template-columns: minmax(0, 1fr); } }
 
 .hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0; padding: 8px 12px; border-radius: var(--radius-control); background: var(--sand); color: var(--ink-soft); font-size: 13px; }
 .link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--coral-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

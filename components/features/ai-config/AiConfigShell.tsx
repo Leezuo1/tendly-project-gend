@@ -21,22 +21,22 @@ import { CustomerCareSettings } from './CustomerCareSettings';
 import { ChannelProfiles } from './ChannelProfiles';
 import { RuleFields } from './RuleFields';
 import { useExperienceMode } from '@/lib/hooks/useExperienceMode';
-import { AdvancedHint } from '@/components/shared/ExperienceMode';
+import { AiConfigBasic } from './AiConfigBasic';
 
 const TABS = [{ key: 'manage', label: 'Quản lý AI' }, { key: 'settings', label: 'Thiết lập AI' }, { key: 'channels', label: 'Hồ sơ kênh' }] as const;
 const LABELS: Record<AiRoleId, string> = { chat: 'AI Chat', content: 'AI Soạn nội dung', review: 'AI Kiểm tra nội dung', livestream: 'AI Livestream' };
 const ORDER: AiRoleId[] = ['chat', 'content', 'review', 'livestream'];
 
+/** Cơ bản và nâng cao là hai màn hình riêng: cơ bản chỉ bật/tắt AI, nâng cao chỉnh quy tắc từng AI và từng kênh. */
 export function AiConfigShell() {
-  const [requestedTab, setTab] = useTabParam(TABS.map(item => item.key), 'manage');
-  // Chế độ cơ bản: chỉ quản lý (bật/tắt, xem AI đang làm gì); quy tắc từng AI và hồ sơ kênh ở chế độ nâng cao.
-  const { advanced, setMode } = useExperienceMode();
+  const { advanced } = useExperienceMode();
+  return advanced ? <AiConfigAdvanced /> : <AiConfigBasic />;
+}
+
+function AiConfigAdvanced() {
+  const [tab, setTab] = useTabParam(TABS.map(item => item.key), 'manage');
   const params = useSearchParams();
   const selected = ORDER.includes(params.get('ai') as AiRoleId) ? params.get('ai') as AiRoleId : 'chat';
-  // Bật AI Chat là việc thiết yếu nên vẫn mở được ở chế độ cơ bản; quy tắc 3 AI còn lại và hồ sơ kênh thì không.
-  const basicChatSetup = !advanced && requestedTab === 'settings' && selected === 'chat';
-  const tab = advanced || basicChatSetup ? requestedTab : 'manage';
-  const visibleTabs = advanced ? TABS : TABS.filter(item => item.key === 'manage' || (basicChatSetup && item.key === 'settings'));
   const [platform, setPlatform] = useState<AiPlatform | 'default'>('default');
   const [detail, setDetail] = useState<AiRoleId | null>(null);
   const [config, setConfig] = useState<AiConfiguration>(defaultAiConfiguration);
@@ -91,8 +91,7 @@ export function AiConfigShell() {
   function updateProfile(id: AiRoleId, patch: Partial<AiProfile>) {
     setConfig(current => ({ ...current, profiles: { ...current.profiles, [id]: { ...current.profiles[id], ...patch } } }));
   }
-  // Bấm "Chỉnh quy tắc" là chủ shop muốn tinh chỉnh: mở luôn chế độ nâng cao.
-  function selectAi(id: AiRoleId) { if (!advanced) setMode('advanced'); setPlatform('default'); setTab('settings', { ai: id }); }
+  function selectAi(id: AiRoleId) { setPlatform('default'); setTab('settings', { ai: id }); }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!page || saving) return;
@@ -119,8 +118,7 @@ export function AiConfigShell() {
 
   return <div className={styles.root}>
     <div className="page-head"><div><h1>Cấu hình AI</h1><p>Cá nhân hóa từng AI cho Page của shop{page ? ` · Page ${page.pageId} (${AI_PLATFORMS[page.platform]})` : ''}. Thiết lập chung của Tendly luôn được áp dụng trước.</p></div>{tab === 'settings' && selected !== 'chat' && <button className="btn btn-primary" form="ai-profile-settings" type="submit" disabled={saving || !ready || !dirty}>Lưu thiết lập</button>}</div>
-    <Tabs tabs={[...visibleTabs]} active={tab} onChange={value => setTab(value, { ai: selected })} />
-    <AdvancedHint>Chế độ cơ bản: các AI chạy theo thiết lập chung của Tendly, bạn chỉ cần bật/tắt. Quy tắc riêng từng AI và hồ sơ kênh nằm ở chế độ nâng cao.</AdvancedHint>
+    <Tabs tabs={[...TABS]} active={tab} onChange={value => setTab(value, { ai: selected })} />
     {error && <div className={styles.error} role="alert">{error} <button type="button" className="btn btn-outline btn-sm" onClick={() => void load()}>Tải lại thiết lập</button></div>}
     {!ready && !error && <p className={styles.loading} role="status">Đang tải thiết lập…</p>}
     {tab === 'channels' ? <ChannelProfiles /> : <form id="ai-profile-settings" onSubmit={save}><fieldset className={styles.fieldset} disabled={saving}>
